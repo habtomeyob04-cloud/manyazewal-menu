@@ -1,0 +1,157 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+  <title>Manyazewal Eshetu Gibi</title>
+  <script src="https://telegram.org"></script>
+  <style>
+    * { box-sizing: border-box; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
+    body { margin: 0; padding: 12px 12px 90px; background: var(--tg-theme-bg-color, #f4f4f9); color: var(--tg-theme-text-color, #111); }
+    .header { text-align: center; padding: 10px 0 14px; }
+    .header h2 { margin: 0; font-size: 19px; color: #b45309; }
+    .header p { margin: 4px 0 0; font-size: 12px; opacity: 0.75; }
+    .search { width: 100%; padding: 10px 14px; border-radius: 12px; border: 1px solid #ddd; font-size: 14px; margin-bottom: 10px; outline: none; }
+    .tabs { display: flex; gap: 8px; overflow-x: auto; padding-bottom: 10px; scrollbar-width: none; }
+    .tabs::-webkit-scrollbar { display: none; }
+    .tab { padding: 7px 14px; border-radius: 20px; background: #e5e7eb; color: #374151; font-size: 13px; font-weight: 600; white-space: nowrap; border: none; cursor: pointer; }
+    .tab.active { background: #d97706; color: #fff; }
+    .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+    .card { background: var(--tg-theme-secondary-bg-color, #fff); border-radius: 14px; padding: 12px; box-shadow: 0 2px 6px rgba(0,0,0,0.06); display: flex; flex-direction: column; justify-content: space-between; }
+    .title { font-weight: 700; font-size: 14px; margin-bottom: 4px; }
+    .desc { font-size: 11px; opacity: 0.75; margin-bottom: 8px; line-height: 1.35; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+    .price { font-weight: 800; color: #059669; font-size: 14px; margin-bottom: 8px; }
+    .controls { display: flex; align-items: center; justify-content: space-between; background: #f3f4f6; border-radius: 10px; padding: 4px 8px; }
+    .btn-q { width: 28px; height: 28px; border-radius: 8px; border: none; background: #d97706; color: #fff; font-size: 17px; font-weight: bold; cursor: pointer; }
+    .btn-q.minus { background: #9ca3af; }
+    .qty { font-weight: 700; font-size: 14px; color: #111; }
+    .footer { position: fixed; bottom: 0; left: 0; right: 0; background: #fff; padding: 12px 16px; box-shadow: 0 -2px 10px rgba(0,0,0,0.1); display: none; justify-content: space-between; align-items: center; z-index: 100; }
+    .checkout-btn { background: #059669; color: #fff; border: none; padding: 12px 20px; border-radius: 12px; font-size: 15px; font-weight: 700; cursor: pointer; width: 100%; }
+  </style>
+</head>
+<body>
+  <div class="header">
+    <h2>🍽️ ማንያዘዋል እሸቱ ግቢ</h2>
+    <p>ሰው ደስ ይለናል • ከታች ምግቦችን ይምረጡ</p>
+  </div>
+  <input type="text" id="searchBox" class="search" placeholder="🔍 ምግብ ወይም ጁስ ይፈልጉ..." oninput="renderItems()">
+  <div class="tabs" id="catTabs"></div>
+  <div class="grid" id="menuGrid"><p style="grid-column:span 2;text-align:center;">⏳ ሜኑ እየተጫነ ነው...</p></div>
+  <div class="footer" id="cartFooter">
+    <button class="checkout-btn" id="submitBtn" onclick="sendOrder()">🛒 ወደ ጋሪ አስገባ (0 ETB)</button>
+  </div>
+
+  <script>
+    const API_URL = "YOUR_APPS_SCRIPT_URL";
+    const tg = (window.Telegram && window.Telegram.WebApp) ? window.Telegram.WebApp : { expand: function(){}, close: function(){} };
+    tg.expand();
+
+    const params = new URLSearchParams(window.location.search);
+    const USER_LANG = params.get("lang") || "AM";
+    const CHAT_ID = params.get("cid") || (tg.initDataUnsafe && tg.initDataUnsafe.user ? String(tg.initDataUnsafe.user.id) : "");
+
+    let MENU = [];
+    let cart = {};
+    let activeCat = "ALL";
+
+    const CATS = [
+      { id: "ALL", label: "📋 ሁሉም" },
+      { id: "food", label: "🍲 ምግቦች" },
+      { id: "juice", label: "🥤 ጁሶች" },
+      { id: "hot_drink", label: "☕ ትኩስ" },
+      { id: "cold_drink", label: "🧊 ቀዝቃዛ" },
+      { id: "mocktails", label: "🍹 ሞክቴል" },
+      { id: "extra", label: "➕ ተጨማሪ" }
+    ];
+
+    async function init() {
+      const tabsEl = document.getElementById("catTabs");
+      CATS.forEach(c => {
+        const b = document.createElement("button");
+        b.className = "tab" + (c.id === activeCat ? " active" : "");
+        b.innerText = c.label;
+        b.onclick = () => { activeCat = c.id; document.querySelectorAll(".tab").forEach(x => x.classList.remove("active")); b.classList.add("active"); renderItems(); };
+        tabsEl.appendChild(b);
+      });
+      try {
+        const res = await fetch(API_URL + "?action=menu");
+        MENU = await res.json();
+        renderItems();
+      } catch (e) {
+        document.getElementById("menuGrid").innerHTML = "<p>❌ ሜኑ መጫን አልተቻለም</p>";
+      }
+    }
+
+    function renderItems() {
+      const q = document.getElementById("searchBox").value.toLowerCase();
+      const grid = document.getElementById("menuGrid");
+      grid.innerHTML = "";
+      MENU.filter(it => (activeCat === "ALL" || it.cat === activeCat) &&
+        (String(it.AM).toLowerCase().includes(q) || String(it.EN).toLowerCase().includes(q))).forEach(it => {
+        const name = it[USER_LANG] || it.AM || it.EN;
+        const desc = it["d_" + USER_LANG] || it.d_AM || it.d_EN || "";
+        const qty = cart[it.id] || 0;
+        const card = document.createElement("div");
+        card.className = "card";
+        const imgTag = it.imgUrl
+          ? `<img src="${it.imgUrl}" style="width:100%;height:125px;object-fit:contain;background:#f9fafb;border-radius:10px;margin-bottom:8px;">`
+          : `<div style="width:100%;height:100px;border-radius:10px;margin-bottom:8px;background:linear-gradient(135deg,#fef3c7,#fde68a);display:flex;align-items:center;justify-content:center;font-size:34px;">🍽️</div>`;
+        card.innerHTML = `
+          <div>
+            ${imgTag}
+            <div class="title">${name}</div>
+            <div class="desc">${desc}</div>
+          </div>
+          <div>
+            <div class="price">${it.price} ETB</div>
+            <div class="controls">
+              <button class="btn-q minus" onclick="upd('${it.id}', -1)">−</button>
+              <span class="qty">${qty}</span>
+              <button class="btn-q" onclick="upd('${it.id}', 1)">+</button>
+            </div>
+          </div>`;
+        grid.appendChild(card);
+      });
+    }
+
+    function upd(id, delta) {
+      cart[id] = Math.max(0, (cart[id] || 0) + delta);
+      if (cart[id] === 0) delete cart[id];
+      renderItems();
+      updateFooter();
+    }
+
+    function updateFooter() {
+      let total = 0, count = 0;
+      Object.keys(cart).forEach(id => {
+        const it = MENU.find(x => x.id === id);
+        if (it) { total += it.price * cart[id]; count += cart[id]; }
+      });
+      const ft = document.getElementById("cartFooter");
+      if (count > 0) {
+        ft.style.display = "flex";
+        document.getElementById("submitBtn").innerText = `✅ ወደ ጋሪ ጨምር (${count} እቃ • ${total} ETB)`;
+      } else {
+        ft.style.display = "none";
+      }
+    }
+
+    async function sendOrder() {
+      const btn = document.getElementById("submitBtn");
+      btn.disabled = true;
+      btn.innerText = "⏳ ወደ ጋሪ እየተላከ ነው...";
+      let ids = [];
+      Object.keys(cart).forEach(id => { for (let i = 0; i < cart[id]; i++) ids.push(id); });
+      try {
+        await fetch(`${API_URL}?action=cart&cid=${encodeURIComponent(CHAT_ID)}&items=${encodeURIComponent(ids.join(","))}`);
+        tg.close();
+      } catch (e) {
+        btn.disabled = false;
+        btn.innerText = "🔄 እንደገና ሞክር";
+      }
+    }
+
+    init();
+  </script>
+</body>
+</html>
