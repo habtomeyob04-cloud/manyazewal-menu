@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
   <title>Manyazewal Eshetu Gibi</title>
- <script src="https://telegram.org"></script>
+  <script src="https://telegram.org"></script>
   <style>
     * { box-sizing: border-box; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
     body { margin: 0; padding: 12px 12px 90px; background: var(--tg-theme-bg-color, #f4f4f9); color: var(--tg-theme-text-color, #111); }
@@ -43,12 +43,12 @@
 
   <script>
     const API_URL = "https://script.google.com/macros/s/AKfycbwmL05Kd84HtsBcHbBoze-gg7_V9IcJ0D2e-aipnPKTi2LPPg816om1oLRQhjde8x6p/exec";
-    const tg = (window.Telegram && window.Telegram.WebApp) ? window.Telegram.WebApp : { expand: function(){}, close: function(){} };
-    tg.expand();
+    const tg = (window.Telegram && window.Telegram.WebApp) ? window.Telegram.WebApp : null;
+    if (tg) tg.expand();
 
     const params = new URLSearchParams(window.location.search);
     const USER_LANG = params.get("lang") || "AM";
-    const CHAT_ID = params.get("cid") || (tg.initDataUnsafe && tg.initDataUnsafe.user ? String(tg.initDataUnsafe.user.id) : "");
+    const CHAT_ID = params.get("cid") || (tg && tg.initDataUnsafe && tg.initDataUnsafe.user ? String(tg.initDataUnsafe.user.id) : "");
 
     let MENU = [];
     let cart = {};
@@ -70,7 +70,12 @@
         const b = document.createElement("button");
         b.className = "tab" + (c.id === activeCat ? " active" : "");
         b.innerText = c.label;
-        b.onclick = () => { activeCat = c.id; document.querySelectorAll(".tab").forEach(x => x.classList.remove("active")); b.classList.add("active"); renderItems(); };
+        b.onclick = () => {
+          activeCat = c.id;
+          document.querySelectorAll(".tab").forEach(x => x.classList.remove("active"));
+          b.classList.add("active");
+          renderItems();
+        };
         tabsEl.appendChild(b);
       });
       try {
@@ -78,7 +83,7 @@
         MENU = await res.json();
         renderItems();
       } catch (e) {
-        document.getElementById("menuGrid").innerHTML = "<p>❌ ሜኑ መጫን አልተቻለም</p>";
+        document.getElementById("menuGrid").innerHTML = "<p style='grid-column:span 2;text-align:center;'>❌ ሜኑ መጫን አልተቻለም፤ ገጹን ያድሱ።</p>";
       }
     }
 
@@ -136,22 +141,27 @@
       }
     }
 
-      async function sendOrder() {
-   const btn = document.getElementById("submitBtn");
-   btn.disabled = true;
-   btn.innerText = "⏳ ወደ ጋሪ እየተላከ ነው...";
-   let ids = [];
-   Object.keys(cart).forEach(id => { for (let i = 0; i < cart[id]; i++) ids.push(id); });
-   try {
-     await fetch(`${API_URL}?action=cart&cid=${encodeURIComponent(CHAT_ID)}&items=${encodeURIComponent(ids.join(","))}`, { mode: "no-cors" });
-   } catch (e) {}
-   document.body.innerHTML = `
-     <div style="display:flex;flex-direction:column;align-items:center;justify-content:center;height:85vh;text-align:center;padding:20px;">
-       <div style="font-size:68px;margin-bottom:16px;">✅</div>
-       <h2 style="color:#059669;margin:0 0 12px;font-size:22px;">ወደ ጋሪዎ ገብቷል!</h2>
-       <p style="font-size:16px;color:#374151;line-height:1.6;">ከላይ በግራ በኩል ያለውን <b>✕</b> ይጫኑ።</p>
-     </div>`;
-   if (window.Telegram && window.Telegram.WebApp) {
-     window.Telegram.WebApp.close();
-   }
- }
+    async function sendOrder() {
+      const btn = document.getElementById("submitBtn");
+      btn.disabled = true;
+      btn.innerText = "⏳ ወደ ጋሪ እየተላከ ነው...";
+      let ids = [];
+      Object.keys(cart).forEach(id => { for (let i = 0; i < cart[id]; i++) ids.push(id); });
+      try {
+        await fetch(`${API_URL}?action=cart&cid=${encodeURIComponent(CHAT_ID)}&items=${encodeURIComponent(ids.join(","))}`, { mode: "no-cors" });
+      } catch (e) {}
+      document.body.innerHTML = `
+        <div style="display:flex;flex-direction:column;align-items:center;justify-content:center;height:85vh;text-align:center;padding:20px;">
+          <div style="font-size:68px;margin-bottom:16px;">✅</div>
+          <h2 style="color:#059669;margin:0 0 12px;font-size:22px;">ወደ ጋሪዎ ገብቷል!</h2>
+          <p style="font-size:16px;color:#374151;line-height:1.6;max-width:300px;">ትዕዛዝዎን ለማረጋገጥ እና ለመክፈል ከላይ በግራ በኩል ያለውን <b>✕</b> ምልክት ይጫኑ።</p>
+        </div>`;
+      if (tg) {
+        try { tg.close(); } catch (e) {}
+      }
+    }
+
+    init();
+  </script>
+</body>
+</html>
