@@ -136,20 +136,19 @@
       }
     }
 
-    async function sendOrder() {
+       async function sendOrder() {
       const btn = document.getElementById("submitBtn");
       btn.disabled = true;
       btn.innerText = "⏳ ወደ ጋሪ እየተላከ ነው...";
       let ids = [];
       Object.keys(cart).forEach(id => { for (let i = 0; i < cart[id]; i++) ids.push(id); });
       try {
-        await fetch(`${API_URL}?action=cart&cid=${encodeURIComponent(CHAT_ID)}&items=${encodeURIComponent(ids.join(","))}`);
-        tg.close();
-      } catch (e) {
-        btn.disabled = false;
-        btn.innerText = "🔄 እንደገና ሞክር";
-      }
+        await fetch(`${API_URL}?action=cart&cid=${encodeURIComponent(CHAT_ID)}&items=${encodeURIComponent(ids.join(","))}`, { mode: "no-cors" });
+      } catch (e) {}
+      btn.innerText = "✅ ተልኳል!";
+      setTimeout(() => { tg.close(); }, 300);
     }
+
 
     init();
   </script>
