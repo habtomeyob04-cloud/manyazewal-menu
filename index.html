@@ -149,7 +149,7 @@
       Object.keys(cart).forEach(id => { for (let i = 0; i < cart[id]; i++) ids.push(id); });
      try {
   if (!CHAT_ID) throw new Error("no chat id");
-  const res = await fetch(`${API_URL}?action=cart&cid=${encodeURIComponent(CHAT_ID)}&items=${encodeURIComponent(ids.join(","))}`);
+const res = await fetch(`${API_URL}?action=cart&cid=${encodeURIComponent(CHAT_ID)}&items=${encodeURIComponent(ids.join(","))}&init=${encodeURIComponent(tg ? tg.initData : "")}`);
   const data = await res.json();
   if (!data.ok) throw new Error("not saved");
 } catch (e) {
