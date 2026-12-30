@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
   <title>Manyazewal Eshetu Gibi</title>
-  <script src="https://telegram.org"></script>
+ <script src="https://telegram.org/js/telegram-web-app.js"></script>
   <style>
     * { box-sizing: border-box; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
     body { margin: 0; padding: 12px 12px 90px; background: var(--tg-theme-bg-color, #f4f4f9); color: var(--tg-theme-text-color, #111); }
@@ -147,9 +147,16 @@
       btn.innerText = "⏳ ወደ ጋሪ እየተላከ ነው...";
       let ids = [];
       Object.keys(cart).forEach(id => { for (let i = 0; i < cart[id]; i++) ids.push(id); });
-      try {
-        await fetch(`${API_URL}?action=cart&cid=${encodeURIComponent(CHAT_ID)}&items=${encodeURIComponent(ids.join(","))}`, { mode: "no-cors" });
-      } catch (e) {}
+     try {
+  if (!CHAT_ID) throw new Error("no chat id");
+  const res = await fetch(`${API_URL}?action=cart&cid=${encodeURIComponent(CHAT_ID)}&items=${encodeURIComponent(ids.join(","))}`);
+  const data = await res.json();
+  if (!data.ok) throw new Error("not saved");
+} catch (e) {
+  btn.disabled = false;
+  btn.innerText = "❌ አልተላከም፤ ድጋሚ ይሞክሩ";
+  return;
+}
       document.body.innerHTML = `
         <div style="display:flex;flex-direction:column;align-items:center;justify-content:center;height:85vh;text-align:center;padding:20px;">
           <div style="font-size:68px;margin-bottom:16px;">✅</div>
